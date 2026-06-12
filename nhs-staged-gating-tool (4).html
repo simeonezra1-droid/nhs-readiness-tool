@@ -1,0 +1,735 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>NHS Market Entry — Staged Gating Assessment</title>
+<style>
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+  :root {
+    --bg: #F4F6F9;
+    --surface: #FFFFFF;
+    --surface-2: #F8F9FB;
+    --border: #E2E6EC;
+    --border-strong: #C8CDD6;
+    --text: #111827;
+    --text-mid: #374151;
+    --text-muted: #6B7280;
+    --text-dim: #9CA3AF;
+    --blue: #005EB8;
+    --blue-light: #EBF3FC;
+    --blue-mid: #C8DFF5;
+    --amber: #B45309;
+    --amber-bg: #FFFBEB;
+    --amber-border: #FCD34D;
+    --green: #065F46;
+    --green-bg: #ECFDF5;
+    --green-border: #6EE7B7;
+    --red: #991B1B;
+    --red-bg: #FEF2F2;
+    --red-border: #FECACA;
+    --purple: #5B21B6;
+    --purple-bg: #F5F3FF;
+    --purple-border: #DDD6FE;
+    --radius: 8px;
+    --radius-lg: 12px;
+    --shadow: 0 1px 3px rgba(0,0,0,0.08), 0 1px 2px rgba(0,0,0,0.04);
+    --shadow-md: 0 4px 12px rgba(0,0,0,0.08), 0 2px 4px rgba(0,0,0,0.04);
+  }
+
+  body { background: var(--bg); color: var(--text); font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', system-ui, sans-serif; font-size: 15px; line-height: 1.6; min-height: 100vh; }
+
+  .shell { max-width: 760px; margin: 0 auto; padding: 36px 20px 80px; }
+
+  /* ── Header ── */
+  .header { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius-lg); padding: 24px 28px; margin-bottom: 24px; box-shadow: var(--shadow); display: flex; align-items: flex-start; gap: 16px; }
+  .nhs-badge { background: #005EB8; color: white; font-size: 12px; font-weight: 800; padding: 6px 10px; border-radius: 6px; letter-spacing: 0.5px; flex-shrink: 0; margin-top: 2px; }
+  .header-text h1 { font-size: 20px; font-weight: 700; color: var(--text); line-height: 1.3; margin-bottom: 4px; }
+  .header-text p { font-size: 13px; color: var(--text-muted); line-height: 1.5; }
+
+  /* ── Gate tracker ── */
+  .tracker-card { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius-lg); padding: 20px 24px; margin-bottom: 20px; box-shadow: var(--shadow); }
+  .gate-track { display: flex; align-items: flex-start; }
+  .gate-node { display: flex; flex-direction: column; align-items: center; gap: 6px; flex: 1; position: relative; }
+  .gate-node::after { content: ''; position: absolute; top: 14px; left: 50%; width: 100%; height: 1px; background: var(--border); z-index: 0; }
+  .gate-node:last-child::after { display: none; }
+  .gate-dot { width: 28px; height: 28px; border-radius: 50%; border: 2px solid var(--border-strong); background: var(--surface-2); display: flex; align-items: center; justify-content: center; font-size: 11px; font-weight: 700; color: var(--text-dim); position: relative; z-index: 1; transition: all 0.2s; }
+  .gate-dot.active { border-color: #005EB8; color: #005EB8; background: var(--blue-light); }
+  .gate-dot.done { border-color: #059669; color: #059669; background: var(--green-bg); }
+  .gate-dot.blocked { border-color: #DC2626; color: #DC2626; background: var(--red-bg); }
+  .gate-lbl { font-size: 10px; color: var(--text-dim); text-align: center; line-height: 1.3; max-width: 72px; font-weight: 500; }
+  .gate-lbl.active { color: #005EB8; font-weight: 600; }
+  .gate-lbl.done { color: #059669; font-weight: 600; }
+  .gate-lbl.blocked { color: #DC2626; font-weight: 600; }
+
+  /* ── Progress bar ── */
+  .prog-wrap { height: 4px; background: var(--border); border-radius: 4px; margin-top: 16px; }
+  .prog-fill { height: 100%; background: #005EB8; border-radius: 4px; transition: width 0.35s ease; }
+
+  /* ── Step cards ── */
+  .step { display: none; }
+  .step.active { display: block; }
+  .step-card { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius-lg); padding: 28px 28px 24px; box-shadow: var(--shadow); }
+  .step-eyebrow { font-size: 11px; font-weight: 600; color: var(--text-muted); text-transform: uppercase; letter-spacing: 0.06em; margin-bottom: 4px; }
+  .step-title { font-size: 20px; font-weight: 700; color: var(--text); margin-bottom: 6px; }
+  .step-desc { font-size: 13px; color: var(--text-muted); margin-bottom: 28px; line-height: 1.6; padding-bottom: 20px; border-bottom: 1px solid var(--border); }
+
+  /* ── Fields ── */
+  .field { margin-bottom: 24px; }
+  .field-label { font-size: 12px; font-weight: 700; color: var(--text-mid); margin-bottom: 8px; display: block; text-transform: uppercase; letter-spacing: 0.05em; }
+  .field-question { font-size: 14px; color: var(--text-mid); margin-bottom: 12px; line-height: 1.55; }
+  input[type="text"] { width: 100%; max-width: 360px; background: var(--surface); border: 1.5px solid var(--border-strong); border-radius: var(--radius); padding: 9px 13px; color: var(--text); font-size: 14px; outline: none; transition: border-color 0.15s; }
+  input[type="text"]:focus { border-color: #005EB8; box-shadow: 0 0 0 3px var(--blue-mid); }
+  input[type="text"]::placeholder { color: var(--text-dim); }
+
+  /* ── Toggle buttons ── */
+  .toggles { display: flex; gap: 8px; flex-wrap: wrap; }
+  .tog { padding: 8px 16px; font-size: 13px; font-weight: 500; border-radius: var(--radius); border: 1.5px solid var(--border-strong); background: var(--surface); color: var(--text-muted); cursor: pointer; transition: all 0.15s; line-height: 1; }
+  .tog:hover { border-color: #005EB8; color: #005EB8; background: var(--blue-light); }
+  .tog.on { border-color: #005EB8; color: #005EB8; background: var(--blue-light); font-weight: 600; }
+
+  /* ── Card selectors (track / deploy / footprint) ── */
+  .card-grid-3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
+  .sel-card { border: 1.5px solid var(--border); border-radius: var(--radius-lg); padding: 16px; cursor: pointer; transition: all 0.15s; background: var(--surface-2); }
+  .sel-card:hover { border-color: #005EB8; background: var(--blue-light); }
+  .sel-card.active { border-color: #005EB8; background: var(--blue-light); box-shadow: 0 0 0 3px var(--blue-mid); }
+  .sc-icon { font-size: 22px; margin-bottom: 8px; }
+  .sc-title { font-size: 13px; font-weight: 700; color: var(--text); margin-bottom: 3px; }
+  .sc-desc { font-size: 11px; color: var(--text-muted); line-height: 1.4; }
+
+  /* ── Bool rows ── */
+  .bool-stack { display: flex; flex-direction: column; gap: 8px; }
+  .bool-row { display: flex; align-items: center; justify-content: space-between; background: var(--surface-2); border: 1.5px solid var(--border); border-radius: var(--radius); padding: 12px 15px; gap: 16px; }
+  .bool-q { font-size: 13px; color: var(--text-mid); line-height: 1.45; }
+  .bool-tog { display: flex; gap: 6px; flex-shrink: 0; }
+  .bt { font-size: 12px; font-weight: 600; padding: 5px 13px; border-radius: 6px; border: 1.5px solid var(--border-strong); background: var(--surface); color: var(--text-muted); cursor: pointer; transition: all 0.15s; }
+  .bt:hover { border-color: var(--border-strong); color: var(--text); }
+  .bt.on-y { border-color: #059669; color: #065F46; background: var(--green-bg); }
+  .bt.on-n { border-color: #DC2626; color: #991B1B; background: var(--red-bg); }
+
+  /* ── 3-state (CSO) ── */
+  .tri-row { display: flex; align-items: flex-start; justify-content: space-between; background: var(--surface-2); border: 1.5px solid var(--border); border-radius: var(--radius); padding: 12px 15px; gap: 16px; }
+  .tri-tog { display: flex; gap: 6px; flex-shrink: 0; flex-wrap: wrap; justify-content: flex-end; max-width: 280px; }
+  .bt3 { font-size: 12px; font-weight: 600; padding: 5px 12px; border-radius: 6px; border: 1.5px solid var(--border-strong); background: var(--surface); color: var(--text-muted); cursor: pointer; transition: all 0.15s; white-space: nowrap; }
+  .bt3.on-a { border-color: #059669; color: #065F46; background: var(--green-bg); }
+  .bt3.on-b { border-color: #D97706; color: #92400E; background: var(--amber-bg); }
+  .bt3.on-c { border-color: #DC2626; color: #991B1B; background: var(--red-bg); }
+
+  /* ── Hint/note banners ── */
+  .hint { font-size: 12px; margin-bottom: 10px; padding: 8px 12px; border-radius: 6px; border-left: 3px solid; line-height: 1.5; }
+  .hint-blue { background: var(--blue-light); border-color: #005EB8; color: #1E4D82; }
+  .hint-green { background: var(--green-bg); border-color: #059669; color: var(--green); }
+  .hint-amber { background: var(--amber-bg); border-color: #D97706; color: #92400E; }
+  .hint-red { background: var(--red-bg); border-color: #DC2626; color: var(--red); }
+  .cso-note { font-size: 12px; margin-top: 8px; padding: 8px 12px; border-radius: 6px; border-left: 3px solid; line-height: 1.5; }
+
+  /* ── Divider ── */
+  .divider { border: none; border-top: 1px solid var(--border); margin: 22px 0; }
+
+  /* ── Buttons ── */
+  .btn-row { display: flex; align-items: center; justify-content: space-between; margin-top: 28px; padding-top: 20px; border-top: 1px solid var(--border); }
+  .btn-primary { background: #005EB8; color: white; border: none; border-radius: var(--radius); padding: 11px 26px; font-size: 14px; font-weight: 600; cursor: pointer; transition: background 0.15s; box-shadow: var(--shadow); }
+  .btn-primary:hover { background: #004A94; }
+  .btn-back { background: var(--surface); color: var(--text-muted); border: 1.5px solid var(--border-strong); border-radius: var(--radius); padding: 10px 18px; font-size: 14px; font-weight: 500; cursor: pointer; transition: all 0.15s; }
+  .btn-back:hover { color: var(--text); border-color: #005EB8; }
+  .btn-ghost { background: var(--surface); color: var(--text-muted); border: 1.5px solid var(--border); border-radius: var(--radius); padding: 9px 18px; font-size: 13px; font-weight: 500; cursor: pointer; transition: all 0.15s; margin-top: 16px; }
+  .btn-ghost:hover { color: var(--text); border-color: var(--border-strong); }
+
+  /* ── Results ── */
+  .result-gate-badge { display: inline-flex; align-items: center; font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.06em; padding: 4px 10px; border-radius: 20px; margin-bottom: 12px; }
+  .badge-red { background: var(--red-bg); color: var(--red); border: 1px solid var(--red-border); }
+  .badge-amber { background: var(--amber-bg); color: var(--amber); border: 1px solid var(--amber-border); }
+  .badge-green { background: var(--green-bg); color: var(--green); border: 1px solid var(--green-border); }
+
+  .verdict-box { border-radius: var(--radius-lg); padding: 20px 22px; margin-bottom: 20px; border: 1.5px solid; }
+  .verdict-box.critical { border-color: var(--red-border); background: var(--red-bg); }
+  .verdict-box.pass { border-color: var(--green-border); background: var(--green-bg); }
+  .verdict-title { font-size: 16px; font-weight: 700; margin-bottom: 6px; }
+  .verdict-box.critical .verdict-title { color: var(--red); }
+  .verdict-box.pass .verdict-title { color: var(--green); }
+  .verdict-body { font-size: 13px; color: var(--text-mid); line-height: 1.65; }
+
+  .meta-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 20px; }
+  .meta-card { background: var(--surface); border: 1.5px solid var(--border); border-radius: var(--radius); padding: 14px 16px; box-shadow: var(--shadow); }
+  .meta-label { font-size: 11px; font-weight: 600; color: var(--text-dim); text-transform: uppercase; letter-spacing: 0.05em; margin-bottom: 5px; }
+  .meta-value { font-size: 14px; font-weight: 700; color: var(--text); line-height: 1.3; }
+  .meta-value.red { color: #DC2626; }
+  .meta-value.amber { color: #B45309; }
+  .meta-value.green { color: #065F46; }
+  .meta-value.blue { color: #005EB8; }
+
+  .section-hd { font-size: 13px; font-weight: 700; color: var(--text); margin-bottom: 10px; margin-top: 4px; text-transform: uppercase; letter-spacing: 0.04em; }
+
+  .blocker-item { display: flex; gap: 10px; padding: 11px 14px; border: 1.5px solid var(--red-border); background: var(--red-bg); border-radius: var(--radius); margin-bottom: 7px; font-size: 13px; line-height: 1.55; color: var(--text-mid); }
+  .blocker-x { color: #DC2626; flex-shrink: 0; font-weight: 800; font-size: 14px; margin-top: 1px; }
+
+  .road-item { display: flex; gap: 10px; padding: 11px 14px; border: 1.5px solid var(--blue-mid); background: var(--blue-light); border-radius: var(--radius); margin-bottom: 7px; font-size: 13px; line-height: 1.55; color: var(--text-mid); }
+  .road-arr { color: #005EB8; flex-shrink: 0; font-weight: 700; margin-top: 1px; }
+
+  .maturity-item { display: flex; gap: 10px; padding: 11px 14px; border: 1.5px solid var(--purple-border); background: var(--purple-bg); border-radius: var(--radius); margin-bottom: 7px; font-size: 13px; line-height: 1.55; color: var(--text-mid); }
+  .maturity-dot { color: var(--purple); flex-shrink: 0; font-size: 14px; margin-top: 1px; }
+
+  .spec-wrap { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; margin-bottom: 4px; }
+  .spec-tag { font-size: 12px; font-weight: 600; padding: 5px 12px; border-radius: 20px; border: 1.5px solid var(--blue-mid); color: #005EB8; background: var(--blue-light); }
+
+  .score-row { display: flex; align-items: center; gap: 20px; margin-bottom: 22px; padding: 20px; background: var(--surface-2); border: 1.5px solid var(--border); border-radius: var(--radius-lg); }
+  .score-num { font-size: 52px; font-weight: 800; font-variant-numeric: tabular-nums; line-height: 1; }
+  .score-num.green { color: #059669; }
+  .score-num.amber { color: #D97706; }
+  .score-num.red { color: #DC2626; }
+  .score-label { font-size: 14px; font-weight: 700; color: var(--text); }
+  .score-sub { font-size: 12px; color: var(--text-muted); margin-top: 2px; }
+
+  .rerun-note { font-size: 13px; color: var(--text-muted); line-height: 1.6; padding: 14px 16px; background: var(--surface-2); border-radius: var(--radius); border: 1px solid var(--border); margin-top: 6px; }
+
+  @media (max-width: 600px) {
+    .card-grid-3 { grid-template-columns: 1fr; }
+    .meta-grid { grid-template-columns: 1fr; }
+    .tri-tog { max-width: 100%; }
+    .score-row { flex-direction: column; align-items: flex-start; }
+    .header { flex-direction: column; gap: 10px; }
+    .step-card { padding: 20px 16px; }
+  }
+</style>
+</head>
+<body>
+<div class="shell">
+
+  <!-- Header -->
+  <div class="header">
+    <div class="nhs-badge">NHS</div>
+    <div class="header-text">
+      <h1>Market Entry — Staged Gating Assessment</h1>
+      <p>Sequential compliance diagnostic for international healthtech companies entering the NHS. Three gates with knockout logic, remediation costs, and phased roadmaps.</p>
+    </div>
+  </div>
+
+  <!-- Gate tracker -->
+  <div class="tracker-card">
+    <div class="gate-track">
+      <div class="gate-node"><div class="gate-dot active" id="gd0">W</div><div class="gate-lbl active" id="gl0">Onboarding<br>Wizard</div></div>
+      <div class="gate-node"><div class="gate-dot" id="gd1">1</div><div class="gate-lbl" id="gl1">Technical &amp;<br>Regulatory</div></div>
+      <div class="gate-node"><div class="gate-dot" id="gd2">2</div><div class="gate-lbl" id="gl2">Clinical Safety<br>&amp; Governance</div></div>
+      <div class="gate-node"><div class="gate-dot" id="gd3">3</div><div class="gate-lbl" id="gl3">Commercial<br>Scaling</div></div>
+    </div>
+    <div class="prog-wrap"><div class="prog-fill" id="prog" style="width:8%"></div></div>
+  </div>
+
+  <!-- STEP 1: WIZARD -->
+  <div class="step active" id="s1">
+    <div class="step-card">
+      <div class="step-eyebrow">Onboarding Wizard</div>
+      <div class="step-title">Innovation Profile</div>
+      <div class="step-desc">These four questions shape the compliance gates ahead. They activate or bypass specific checks based on your product's real characteristics. No knockouts at this stage.</div>
+
+      <div class="field">
+        <label class="field-label">Company Name</label>
+        <input type="text" id="companyName" placeholder="e.g. Medtech Ltd">
+      </div>
+
+      <div class="field">
+        <label class="field-label">Tuning Q1 &mdash; Data Interaction</label>
+        <div class="field-question">Does your technology process, store, or transmit identifiable or pseudonymised UK patient records, clinician workflows, or staff data?</div>
+        <div class="bool-stack">
+          <div class="bool-row">
+            <span class="bool-q">Handles UK patient or staff data</span>
+            <div class="bool-tog">
+              <button class="bt on-y" id="pd-y" onclick="setPD(true)">Yes</button>
+              <button class="bt" id="pd-n" onclick="setPD(false)">No</button>
+            </div>
+          </div>
+        </div>
+        <div class="hint hint-blue" id="pd-hint">IG rules active &mdash; DSPT and data residency checks will be evaluated in Gates 1 and 2.</div>
+      </div>
+
+      <div class="field">
+        <label class="field-label">Tuning Q2 &mdash; Clinical Functionality</label>
+        <div class="field-question">Does your platform provide real-time clinical decision support, triage, dosing calculations, or automated diagnostic suggestions that influence patient care?</div>
+        <div class="bool-stack">
+          <div class="bool-row">
+            <span class="bool-q">Influences clinical decisions or patient care</span>
+            <div class="bool-tog">
+              <button class="bt on-y" id="cd-y" onclick="setCD(true)">Yes</button>
+              <button class="bt" id="cd-n" onclick="setCD(false)">No</button>
+            </div>
+          </div>
+        </div>
+        <div class="hint hint-blue" id="cd-hint">SaMD flag active &mdash; DCB0129, CSO, UKCA/CE, and MHRA 2026 checks will be evaluated.</div>
+      </div>
+
+      <div class="field">
+        <label class="field-label">Tuning Q3 &mdash; Deployment Model</label>
+        <div class="field-question">What is your innovation's core operational delivery model?</div>
+        <div class="card-grid-3">
+          <div class="sel-card active" id="dep-saas" onclick="setDeploy('CLOUD_SAAS')">
+            <div class="sc-icon">&#9729;&#65039;</div>
+            <div class="sc-title">Cloud SaaS</div>
+            <div class="sc-desc">Hosted, multi-tenant platform</div>
+          </div>
+          <div class="sel-card" id="dep-op" onclick="setDeploy('ON_PREMISE')">
+            <div class="sc-icon">&#127968;</div>
+            <div class="sc-title">On-Premise</div>
+            <div class="sc-desc">Trust-hosted deployment</div>
+          </div>
+          <div class="sel-card" id="dep-hw" onclick="setDeploy('HARDWARE_STANDALONE')">
+            <div class="sc-icon">&#128230;</div>
+            <div class="sc-title">Hardware Device</div>
+            <div class="sc-desc">Physical standalone device</div>
+          </div>
+        </div>
+      </div>
+
+      <div class="field">
+        <label class="field-label">Tuning Q4 &mdash; UK Corporate Footprint</label>
+        <div class="field-question">What is your current UK legal and regulatory representation status?</div>
+        <div class="card-grid-3">
+          <div class="sel-card" id="fp-sub" onclick="setFootprint('UK_SUBSIDIARY')">
+            <div class="sc-icon">&#127968;</div>
+            <div class="sc-title">UK Subsidiary</div>
+            <div class="sc-desc">Registered legal entity in England, Scotland, or Wales</div>
+          </div>
+          <div class="sel-card active" id="fp-ukrp" onclick="setFootprint('UKRP_RETAINED')">
+            <div class="sc-icon">&#128203;</div>
+            <div class="sc-title">UKRP Retained</div>
+            <div class="sc-desc">Contracted UK Responsible Person with MHRA regulatory accountability</div>
+          </div>
+          <div class="sel-card" id="fp-none" onclick="setFootprint('NO_UK_PRESENCE')">
+            <div class="sc-icon">&#127758;</div>
+            <div class="sc-title">No UK Presence</div>
+            <div class="sc-desc">No formal UK legal or regulatory representative</div>
+          </div>
+        </div>
+      </div>
+
+      <div class="btn-row">
+        <span></span>
+        <button class="btn-primary" onclick="goStep(2)">Continue &#8594; Gate 1</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- STEP 2: GATE 1 -->
+  <div class="step" id="s2">
+    <div class="step-card">
+      <div class="step-eyebrow">Gate 1 &mdash; Technical &amp; Regulatory Baseline</div>
+      <div class="step-title">Data Sovereignty &amp; Market Clearance</div>
+      <div class="step-desc">Knockout criteria reviewed in the first 60 seconds of any NHS procurement evaluation. Questions shown are conditional on your innovation profile.</div>
+
+      <div class="field" id="q1-1-wrap">
+        <div class="hint hint-blue">Q1.1 &mdash; Active: handles patient data + Cloud SaaS deployment</div>
+        <label class="field-label">Cloud Data Residency</label>
+        <div class="field-question">Where is the cloud hosting infrastructure contractually located for your UK deployments?</div>
+        <div class="toggles">
+          <button class="tog on" id="dr-UK" onclick="setDR('UK')">&#127468;&#127463; UK (AWS London / Azure UK South)</button>
+          <button class="tog" id="dr-EU" onclick="setDR('EU')">&#127466;&#127482; EU</button>
+          <button class="tog" id="dr-US" onclick="setDR('US')">&#127482;&#127480; US</button>
+          <button class="tog" id="dr-IL" onclick="setDR('IL')">&#127470;&#127473; Israel</button>
+          <button class="tog" id="dr-OT" onclick="setDR('OTHER')">Other international</button>
+        </div>
+      </div>
+
+      <div class="field" id="q1-2-wrap">
+        <div class="hint hint-blue">Q1.2 &mdash; Active: clinical decision tool (SaMD flag)</div>
+        <label class="field-label">Regulatory Market Clearance</label>
+        <div class="field-question">What is the current regulatory clearance status of your platform for the Great Britain market?</div>
+        <div class="bool-stack">
+          <div class="bool-row">
+            <span class="bool-q">Holds active UKCA mark or CE mark registered with the MHRA (including active transitional provisions)</span>
+            <div class="bool-tog">
+              <button class="bt" id="ukce-y" onclick="setBool('hasUkaOrCeMark','gate1',true,'ukce-y','ukce-n')">Yes</button>
+              <button class="bt on-n" id="ukce-n" onclick="setBool('hasUkaOrCeMark','gate1',false,'ukce-y','ukce-n')">No</button>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="btn-row">
+        <button class="btn-back" onclick="goStep(1)">&#8592; Back</button>
+        <button class="btn-primary" onclick="runGate1()">Evaluate Gate 1 &#8594;</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- STEP 3: GATE 2 -->
+  <div class="step" id="s3">
+    <div class="step-card">
+      <div class="step-eyebrow">Gate 2 &mdash; Clinical Safety &amp; Governance</div>
+      <div class="step-title">NHS Compliance Infrastructure</div>
+      <div class="step-desc">Gate 1 cleared. These are the operational sign-off requirements. Any gap here legally prevents a live NHS pilot launch.</div>
+
+      <div class="field" id="q2-1-wrap">
+        <div class="hint hint-blue">Q2.1 &mdash; Active: clinical decision tool (SaMD flag)</div>
+        <label class="field-label">DCB0129 Clinical Risk Management</label>
+        <div class="field-question">Do you possess a signed Manufacturer's Clinical Safety Case Report and an active Hazard Log / Risk Register structured to NHS England DCB0129 standards?</div>
+        <div class="bool-stack">
+          <div class="bool-row">
+            <span class="bool-q">Full DCB0129 safety documentation pack finalised</span>
+            <div class="bool-tog">
+              <button class="bt" id="dcb-y" onclick="setBool('hasDcb0129','gate2',true,'dcb-y','dcb-n')">Yes</button>
+              <button class="bt on-n" id="dcb-n" onclick="setBool('hasDcb0129','gate2',false,'dcb-y','dcb-n')">No</button>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="field" id="q2-2-wrap">
+        <div class="hint hint-blue">Q2.2 &mdash; Active: clinical decision tool (SaMD flag)</div>
+        <label class="field-label">Clinical Safety Officer (CSO) Credentials</label>
+        <div class="field-question">Who fulfils the role of your nominated Clinical Safety Officer to sign off on your hazard log?</div>
+        <div class="bool-stack">
+          <div class="tri-row">
+            <span class="bool-q">CSO deployment status</span>
+            <div class="tri-tog">
+              <button class="bt3 on-a" id="cso-ft" onclick="setCSO('FULL_TIME_UK')">Full-time UK-registered</button>
+              <button class="bt3" id="cso-fr" onclick="setCSO('FRACTIONAL_UK_CONTRACTED')">Fractional UK contracted</button>
+              <button class="bt3" id="cso-no" onclick="setCSO('NONE_INTERNATIONAL_ONLY')">None / international only</button>
+            </div>
+          </div>
+        </div>
+        <div class="cso-note hint hint-green" id="cso-note">&#10003; Full-time UK-registered CSO satisfies clinical safety governance requirements.</div>
+      </div>
+
+      <div class="field" id="q2-3-wrap">
+        <div class="hint hint-blue">Q2.3 &mdash; Active: handles patient data</div>
+        <label class="field-label">NHS DSPT Status</label>
+        <div class="field-question">What is the official status of your organisation's annual publication on the NHS England DSPT portal?</div>
+        <div class="toggles">
+          <button class="tog" id="dspt-MET" onclick="setDSPT('STANDARDS_MET')">&#9989; Standards Met</button>
+          <button class="tog on" id="dspt-IP" onclick="setDSPT('IN_PROGRESS')">&#128260; In Progress / Unregistered</button>
+          <button class="tog" id="dspt-NS" onclick="setDSPT('NOT_STARTED')">&#11036; Not Started / Unfamiliar</button>
+        </div>
+      </div>
+
+      <div class="btn-row">
+        <button class="btn-back" onclick="goStep(2)">&#8592; Back</button>
+        <button class="btn-primary" onclick="runGate2()">Evaluate Gate 2 &#8594;</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- STEP 4: GATE 3 -->
+  <div class="step" id="s4">
+    <div class="step-card">
+      <div class="step-eyebrow">Gate 3 &mdash; Commercial Scaling Runway</div>
+      <div class="step-title">Market Scaling Readiness</div>
+      <div class="step-desc">Gates 1 and 2 cleared &mdash; you are legally permitted to run an NHS pilot. This section evaluates your long-term ICB adoption velocity and commercial barriers.</div>
+
+      <div class="field">
+        <label class="field-label">Q3.1 &mdash; DTAC 2.0 Security Pack</label>
+        <div class="bool-stack">
+          <div class="bool-row">
+            <span class="bool-q">Active Cyber Essentials Plus, external pen test under 12 months old, and MFA across all privileged supplier accounts</span>
+            <div class="bool-tog">
+              <button class="bt" id="dtac-y" onclick="setBool('hasDtac2Pack','gate3',true,'dtac-y','dtac-n')">Yes</button>
+              <button class="bt on-n" id="dtac-n" onclick="setBool('hasDtac2Pack','gate3',false,'dtac-y','dtac-n')">No</button>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="field">
+        <label class="field-label">Q3.2 &mdash; Localised Health Economic Modelling</label>
+        <div class="bool-stack">
+          <div class="bool-row">
+            <span class="bool-q">Can explicitly demonstrate cashable savings, bed-day reductions, or productivity gains aligned with NHS national efficiency targets</span>
+            <div class="bool-tog">
+              <button class="bt" id="hem-y" onclick="setBool('hasLocalizedHealthEconomicModel','gate3',true,'hem-y','hem-n')">Yes</button>
+              <button class="bt on-n" id="hem-n" onclick="setBool('hasLocalizedHealthEconomicModel','gate3',false,'hem-y','hem-n')">No</button>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="field" id="q3-3-digital">
+        <div class="hint hint-blue" id="q3-3-digital-hint">Q3.3 &mdash; Digital health track: G-Cloud framework evaluated</div>
+        <label class="field-label">Q3.3 &mdash; G-Cloud Procurement Framework</label>
+        <div class="bool-stack">
+          <div class="bool-row">
+            <span class="bool-q">Listed on Crown Commercial Service G-Cloud 14 directly or via authorised distributor</span>
+            <div class="bool-tog">
+              <button class="bt" id="gc-y" onclick="setBool('isGCloudListed','gate3',true,'gc-y','gc-n')">Yes</button>
+              <button class="bt on-n" id="gc-n" onclick="setBool('isGCloudListed','gate3',false,'gc-y','gc-n')">No</button>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="field" id="q3-3-device" style="display:none">
+        <div class="hint hint-blue">Q3.3 &mdash; Medical device track: NHS Supply Chain framework evaluated</div>
+        <label class="field-label">Q3.3 &mdash; NHS Supply Chain Framework</label>
+        <div class="bool-stack">
+          <div class="bool-row">
+            <span class="bool-q">Listed on NHS Supply Chain Framework Agreement for hardware logistics and inventory procurement</span>
+            <div class="bool-tog">
+              <button class="bt" id="sc-y" onclick="setBool('isNhsSupplyChainListed','gate3',true,'sc-y','sc-n')">Yes</button>
+              <button class="bt on-n" id="sc-n" onclick="setBool('isNhsSupplyChainListed','gate3',false,'sc-y','sc-n')">No</button>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="field">
+        <label class="field-label">Q3.4 &mdash; UK Population Validation &amp; Interoperability</label>
+        <div class="bool-stack">
+          <div class="bool-row">
+            <span class="bool-q">Peer-reviewed validation datasets against UK population cohort with native HL7 FHIR R4 API integration</span>
+            <div class="bool-tog">
+              <button class="bt" id="ukv-y" onclick="setBool('hasUkPopulationValidatedData','gate3',true,'ukv-y','ukv-n')">Yes</button>
+              <button class="bt on-n" id="ukv-n" onclick="setBool('hasUkPopulationValidatedData','gate3',false,'ukv-y','ukv-n')">No</button>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="field" id="q3-5-wrap">
+        <div class="hint hint-blue">Q3.5 &mdash; Active: clinical decision tool &mdash; MHRA 2026 transition risk</div>
+        <label class="field-label">Q3.5 &mdash; Post-CE MHRA 2026 Lifecycle Strategy</label>
+        <div class="bool-stack">
+          <div class="bool-row">
+            <span class="bool-q">Has a mapped UKCA or MHRA International Reliance submission pathway before CE mark transitional provisions expire</span>
+            <div class="bool-tog">
+              <button class="bt" id="mhra-y" onclick="setBool('mhra2026LifecycleMapped','gate3',true,'mhra-y','mhra-n')">Yes</button>
+              <button class="bt on-n" id="mhra-n" onclick="setBool('mhra2026LifecycleMapped','gate3',false,'mhra-y','mhra-n')">No</button>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="field">
+        <label class="field-label">Q3.6 &mdash; Financial Runway</label>
+        <div class="bool-stack">
+          <div class="bool-row">
+            <span class="bool-q">12-month minimum financial runway confirmed to sustain NHS pilot cycle and onboarding timelines</span>
+            <div class="bool-tog">
+              <button class="bt" id="fr-y" onclick="setBool('has12MonthFinancialRunway','gate3',true,'fr-y','fr-n')">Yes</button>
+              <button class="bt on-n" id="fr-n" onclick="setBool('has12MonthFinancialRunway','gate3',false,'fr-y','fr-n')">No</button>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="btn-row">
+        <button class="btn-back" onclick="goStep(3)">&#8592; Back</button>
+        <button class="btn-primary" onclick="runGate3()">Run Full Assessment &#8594;</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- RESULTS -->
+  <div class="step" id="sR">
+    <div class="step-card">
+      <div id="resultContent"></div>
+      <button class="btn-ghost" onclick="restart()">&#8635; Start New Assessment</button>
+    </div>
+  </div>
+
+</div>
+
+<script>
+const S = {
+  companyName: '',
+  profile: { track: 'DIGITAL_HEALTH', handlesPatientData: true, isClinicalDecisionTool: true, deploymentModel: 'CLOUD_SAAS', corporateFootprint: 'UKRP_RETAINED' },
+  gate1: { dataResidencyCountry: 'UK', hasUkaOrCeMark: false },
+  gate2: { hasDcb0129: false, csoDeploymentType: 'FULL_TIME_UK', dsptStatus: 'IN_PROGRESS' },
+  gate3: { hasDtac2Pack: false, hasLocalizedHealthEconomicModel: false, isGCloudListed: false, isNhsSupplyChainListed: false, hasUkPopulationValidatedData: false, mhra2026LifecycleMapped: false, has12MonthFinancialRunway: false }
+};
+let curStep = 1;
+
+function goStep(n) {
+  const prevId = curStep === 'R' ? 'sR' : 's' + curStep;
+  document.getElementById(prevId).classList.remove('active');
+  curStep = n;
+  document.getElementById('s' + n).classList.add('active');
+  const pcts = {1:8, 2:30, 3:55, 4:78};
+  document.getElementById('prog').style.width = (pcts[n]||8) + '%';
+  const stepToGate = {1:0, 2:1, 3:2, 4:3};
+  const cur = stepToGate[n] ?? 0;
+  for (let i = 0; i <= 3; i++) {
+    const d = document.getElementById('gd'+i), l = document.getElementById('gl'+i);
+    if (i < cur) { d.className='gate-dot done'; l.className='gate-lbl done'; }
+    else if (i===cur) { d.className='gate-dot active'; l.className='gate-lbl active'; }
+    else { d.className='gate-dot'; l.className='gate-lbl'; }
+  }
+  window.scrollTo({top:0,behavior:'smooth'});
+}
+function goResult() {
+  document.getElementById('s'+curStep).classList.remove('active');
+  curStep='R';
+  document.getElementById('sR').classList.add('active');
+  document.getElementById('prog').style.width='100%';
+  window.scrollTo({top:0,behavior:'smooth'});
+}
+function markBlocked(g) {
+  document.getElementById('gd'+g).className='gate-dot blocked';
+  document.getElementById('gl'+g).className='gate-lbl blocked';
+}
+
+function setPD(v) {
+  S.profile.handlesPatientData = v;
+  document.getElementById('pd-y').className = 'bt' + (v?' on-y':'');
+  document.getElementById('pd-n').className = 'bt' + (!v?' on-n':'');
+  document.getElementById('pd-hint').style.display = v ? 'block':'none';
+}
+function setCD(v) {
+  S.profile.isClinicalDecisionTool = v;
+  document.getElementById('cd-y').className = 'bt' + (v?' on-y':'');
+  document.getElementById('cd-n').className = 'bt' + (!v?' on-n':'');
+  document.getElementById('cd-hint').style.display = v ? 'block':'none';
+}
+function setDeploy(d) {
+  S.profile.deploymentModel = d;
+  S.profile.track = d==='HARDWARE_STANDALONE' ? 'MEDICAL_DEVICE':'DIGITAL_HEALTH';
+  ['dep-saas','dep-op','dep-hw'].forEach(x=>document.getElementById(x).classList.remove('active'));
+  const m={CLOUD_SAAS:'dep-saas',ON_PREMISE:'dep-op',HARDWARE_STANDALONE:'dep-hw'};
+  document.getElementById(m[d]).classList.add('active');
+}
+function setFootprint(f) {
+  S.profile.corporateFootprint = f;
+  ['fp-sub','fp-ukrp','fp-none'].forEach(x=>document.getElementById(x).classList.remove('active'));
+  const m={UK_SUBSIDIARY:'fp-sub',UKRP_RETAINED:'fp-ukrp',NO_UK_PRESENCE:'fp-none'};
+  document.getElementById(m[f]).classList.add('active');
+}
+function setDR(v) {
+  S.gate1.dataResidencyCountry = v;
+  ['UK','EU','US','IL','OT'].forEach(x=>document.getElementById('dr-'+x).classList.remove('on'));
+  const m={UK:'UK',EU:'EU',US:'US',IL:'IL',OTHER:'OT'};
+  document.getElementById('dr-'+(m[v]||v)).classList.add('on');
+}
+function setDSPT(v) {
+  S.gate2.dsptStatus = v;
+  document.getElementById('dspt-MET').classList.toggle('on', v==='STANDARDS_MET');
+  document.getElementById('dspt-IP').classList.toggle('on', v==='IN_PROGRESS');
+  document.getElementById('dspt-NS').classList.toggle('on', v==='NOT_STARTED');
+}
+function setCSO(v) {
+  S.gate2.csoDeploymentType = v;
+  ['cso-ft','cso-fr','cso-no'].forEach(x=>{const e=document.getElementById(x);e.classList.remove('on-a','on-b','on-c');});
+  const cls={FULL_TIME_UK:'on-a',FRACTIONAL_UK_CONTRACTED:'on-b',NONE_INTERNATIONAL_ONLY:'on-c'};
+  const ids={FULL_TIME_UK:'cso-ft',FRACTIONAL_UK_CONTRACTED:'cso-fr',NONE_INTERNATIONAL_ONLY:'cso-no'};
+  document.getElementById(ids[v]).classList.add(cls[v]);
+  const note = document.getElementById('cso-note');
+  if (v==='FULL_TIME_UK') { note.className='cso-note hint hint-green'; note.textContent='\u2713 Full-time UK-registered CSO satisfies clinical safety governance requirements.'; }
+  else if (v==='FRACTIONAL_UK_CONTRACTED') { note.className='cso-note hint hint-amber'; note.textContent='\u2713 Fractional UK-contracted CSO accepted for Gate 2 passage. A maturity action will be logged for scaling oversight.'; }
+  else { note.className='cso-note hint hint-red'; note.textContent='\u2715 No UK CSO or international-only registration will trigger a Gate 2 knockout.'; }
+}
+function setBool(key, ns, val, yid, nid) {
+  if (ns==='gate1') S.gate1[key]=val;
+  else if (ns==='gate2') S.gate2[key]=val;
+  else if (ns==='gate3') S.gate3[key]=val;
+  const ye=document.getElementById(yid), ne=document.getElementById(nid);
+  if(ye){if(val){ye.classList.add('on-y');ye.classList.remove('on-n');}else{ye.classList.remove('on-y');}}
+  if(ne){if(!val){ne.classList.add('on-n');ne.classList.remove('on-y');}else{ne.classList.remove('on-n');}}
+}
+
+function evaluate(inputs) {
+  const p = inputs.profile;
+  const blockers=[], roadmap=[], maturity=[], specs=[];
+  let cost=0;
+  if (p.corporateFootprint==='NO_UK_PRESENCE') { blockers.push("Corporate footprint deficit: International entities cannot register medical products with the MHRA without establishing a UK subsidiary or retaining a legally bound UK Responsible Person (UKRP)."); if(!specs.includes("MedTech Regulatory & Legal Consultant"))specs.push("MedTech Regulatory & Legal Consultant"); cost+=7500; }
+  if (p.handlesPatientData && p.deploymentModel==='CLOUD_SAAS' && inputs.gate1.dataResidencyCountry!=='UK') { blockers.push("Sovereign data breach: Live UK patient metadata cannot routinely leave UK cloud geographies (e.g., AWS London) for SaaS deployments."); specs.push("Cloud DevOps Infrastructure Engineer"); cost+=5500; }
+  if (p.isClinicalDecisionTool && !inputs.gate1.hasUkaOrCeMark) { blockers.push("Missing core UKCA or European CE Mark clearance required to legally enter an NHS clinical workflow."); if(!specs.includes("MedTech Regulatory & Legal Consultant"))specs.push("MedTech Regulatory & Legal Consultant"); cost+=13000; }
+  if (blockers.length>0) { return { status:'INTERCEPTED', currentGate:'GATE_1', riskClassification:'CRITICAL_RISK', timeframeToReadiness:'6 to 12 months', immediateBudgetNeeded:'£'+fmt(cost*0.8)+' \u2013 £'+fmt(cost*1.2), requiredSpecialists:[...new Set(specs)], openBlockers:blockers, roadmap:[], maturity:[], remediationAction:buildG1Rem(blockers) }; }
+  const g2b=[], g2s=[]; let g2c=0;
+  if (p.isClinicalDecisionTool) {
+    if (!inputs.gate2.hasDcb0129) { g2b.push("Missing DCB0129 Clinical Safety Case Report. Adopting NHS Trusts cannot execute their legally mandated deployment safety check (DCB0160) without your manufacturer hazard register."); g2s.push("UK-Registered Clinical Safety Officer (CSO)"); g2c+=8500; }
+    if (inputs.gate2.csoDeploymentType==='NONE_INTERNATIONAL_ONLY') { g2b.push("Your CSO must hold active, verified registration with a UK professional body (GMC, NMC, or HCPC) to legally sign off on the hazard logs."); if(!g2s.includes("UK-Registered Clinical Safety Officer (CSO)"))g2s.push("UK-Registered Clinical Safety Officer (CSO)"); g2c+=6000; }
+    else if (inputs.gate2.csoDeploymentType==='FRACTIONAL_UK_CONTRACTED') { maturity.push("Maturity action (ongoing): Monitor fractional UK CSO contract capacity to ensure adequate clinical safety governance hours as active NHS installations increase."); }
+  }
+  if (p.handlesPatientData && inputs.gate2.dsptStatus!=='STANDARDS_MET') { g2b.push("NHS DSPT status is not published as 'Standards Met'. NHS firewalls automatically block data integration pipes from unverified vendor profiles."); g2s.push("Information Governance (IG) Consultant"); g2c+=5750; }
+  if (g2b.length>0) { return { status:'INTERCEPTED', currentGate:'GATE_2', riskClassification:'CRITICAL_RISK', timeframeToReadiness:'2 to 4 months', immediateBudgetNeeded:'£'+fmt(g2c*0.8)+' \u2013 £'+fmt(g2c*1.2), requiredSpecialists:[...new Set(g2s)], openBlockers:g2b, roadmap:[], maturity:maturity, remediationAction:'GOVERNANCE STOP: Foundational infrastructure is cleared, but you cannot enter a live hospital environment. Secure a UK-boarded clinician to sign your safety dossiers and publish an active profile on the NHS England DSPT registry.' }; }
+  let score=100, g3c=0; const g3s=[];
+  if (!inputs.gate3.hasDtac2Pack) { score-=20; roadmap.push("Short-term (months 1\u20133): Compile a formal DTAC 2.0 Pack \u2014 procure a CREST-accredited penetration test and achieve Cyber Essentials Plus verification."); g3s.push("Cyber Security Auditor"); g3c+=10500; }
+  if (!inputs.gate3.hasLocalizedHealthEconomicModel) { score-=25; roadmap.push("Short-term (months 1\u20133): Construct a localised UK health economic micro-costing model converting international data into cashable efficiency gains matching NHS productivity baselines."); g3s.push("Health Economist"); g3c+=10500; }
+  if (p.track==='DIGITAL_HEALTH' && !inputs.gate3.isGCloudListed) { score-=20; roadmap.push("Medium-term (months 3\u20136): Apply for listing on the Crown Commercial Service G-Cloud framework to enable direct-award contracts by local procurement teams."); g3s.push("Public Procurement Specialist"); g3c+=8500; }
+  else if (p.track==='MEDICAL_DEVICE' && !inputs.gate3.isNhsSupplyChainListed) { score-=20; roadmap.push("Medium-term (months 3\u20136): Navigate formal onboarding onto the NHS Supply Chain Framework Agreement to manage hardware logistics and inventory procurement."); g3s.push("Public Procurement Specialist"); g3c+=8500; }
+  if (p.isClinicalDecisionTool && !inputs.gate3.mhra2026LifecycleMapped) { score-=15; roadmap.push("Medium-term (months 3\u20136): Formulate your independent Great Britain UKCA or MHRA International Reliance submission pathway before CE mark transitional provisions expire and block your deployment runway."); g3s.push("MedTech Regulatory & Legal Consultant"); g3c+=13000; }
+  if (!inputs.gate3.hasUkPopulationValidatedData) { score-=10; roadmap.push("Long-term (months 6\u201312): Leverage early clinical testing partnerships to collect algorithm validation data reflecting UK baseline populations and NHS clinical shorthand."); g3s.push("Healthcare Integration Engineer"); g3c+=27500; }
+  const final=Math.max(0,score);
+  const risk=final<55?'HIGH_RISK':final<85?'MODERATE_RISK':'LOW_RISK';
+  return { status:'COMPLETED_FULL_ASSESSMENT', currentGate:'GATE_3', riskClassification:risk, timeframeToReadiness:'Immediate pilot ready (commercial onboarding window: 3 to 12 months)', immediateBudgetNeeded:g3c>0?'£'+fmt(g3c*0.8)+' \u2013 £'+fmt(g3c*1.2):'No immediate spend required', requiredSpecialists:[...new Set(g3s)], openBlockers:[], roadmap:roadmap, maturity:maturity, remediationAction:'PILOT APPROVED: Your solution satisfies all baseline legal and infrastructure constraints. Proceed with pilot deployments while managing your long-term MHRA transition strategy and procurement listings.', gate3Score:final };
+}
+function fmt(n){return Math.round(n).toLocaleString();}
+function buildG1Rem(b) {
+  const parts=[];
+  if(b.some(x=>x.includes('footprint')))parts.push("establish a UK subsidiary or retain a contracted UKRP for MHRA registration eligibility");
+  if(b.some(x=>x.includes('data')))parts.push("migrate live patient data processing to a ring-fenced UK geographic cloud partition");
+  if(b.some(x=>x.includes('clearance')||x.includes('CE Mark')))parts.push("initiate UKCA registration or confirm CE mark transitional reliance with the MHRA before engaging NHS stakeholders");
+  return "CRITICAL STOP: Your market entry is contractually and legally blocked. You must immediately "+parts.join(", and ")+".";
+}
+
+function runGate1() {
+  S.companyName = document.getElementById('companyName').value;
+  const r = evaluate(S);
+  if (r.currentGate==='GATE_1') { markBlocked(1); showResult(r); }
+  else { document.getElementById('gd1').className='gate-dot done'; document.getElementById('gl1').className='gate-lbl done'; goStep(3); }
+}
+function runGate2() {
+  const r = evaluate(S);
+  if (r.currentGate==='GATE_2') { markBlocked(2); showResult(r); }
+  else {
+    document.getElementById('gd2').className='gate-dot done'; document.getElementById('gl2').className='gate-lbl done';
+    const dev=S.profile.track==='MEDICAL_DEVICE';
+    document.getElementById('q3-3-digital').style.display=dev?'none':'block';
+    document.getElementById('q3-3-device').style.display=dev?'block':'none';
+    document.getElementById('q3-5-wrap').style.display=S.profile.isClinicalDecisionTool?'block':'none';
+    goStep(4);
+  }
+}
+function runGate3() {
+  const r = evaluate(S);
+  [1,2,3].forEach(g=>{document.getElementById('gd'+g).className='gate-dot done';document.getElementById('gl'+g).className='gate-lbl done';});
+  showResult(r);
+}
+
+function showResult(r) {
+  const company=S.companyName||'Your company';
+  const riskLbl={CRITICAL_RISK:'Critical Risk',HIGH_RISK:'High Risk',MODERATE_RISK:'Moderate Risk',LOW_RISK:'Low Risk'};
+  const gateLbl={GATE_1:'Gate 1 \u2014 Technical & Regulatory',GATE_2:'Gate 2 \u2014 Clinical Safety & Governance',GATE_3:'Gate 3 \u2014 Commercial Scaling'};
+  const isPass=r.status==='COMPLETED_FULL_ASSESSMENT';
+  const riskCol={CRITICAL_RISK:'red',HIGH_RISK:'amber',MODERATE_RISK:'amber',LOW_RISK:'green'}[r.riskClassification];
+  const badgeCls={GATE_1:'badge-red',GATE_2:'badge-amber',GATE_3:'badge-green'}[r.currentGate];
+  let h='';
+  h+=`<div class="result-gate-badge ${badgeCls}">${gateLbl[r.currentGate]}</div>`;
+  h+=`<div style="font-size:22px;font-weight:800;color:var(--text);margin-bottom:20px">${company}</div>`;
+  h+=`<div class="verdict-box ${isPass?'pass':'critical'}"><div class="verdict-title">${isPass?'&#9989; Pilot Approved':'&#128683; '+riskLbl[r.riskClassification]}</div><div class="verdict-body">${r.remediationAction}</div></div>`;
+  h+=`<div class="meta-grid">
+    <div class="meta-card"><div class="meta-label">Risk Classification</div><div class="meta-value ${riskCol}">${riskLbl[r.riskClassification]}</div></div>
+    <div class="meta-card"><div class="meta-label">Gate Intercepted</div><div class="meta-value blue">${gateLbl[r.currentGate].split(' \u2014 ')[0]}</div></div>
+    <div class="meta-card"><div class="meta-label">Time to Readiness</div><div class="meta-value">${r.timeframeToReadiness}</div></div>
+    <div class="meta-card"><div class="meta-label">Estimated Budget Needed</div><div class="meta-value">${r.immediateBudgetNeeded}</div></div>
+  </div>`;
+  if(r.openBlockers&&r.openBlockers.length>0){
+    h+=`<div class="section-hd" style="color:#DC2626">&#9726; Open Blockers (${r.openBlockers.length})</div>`;
+    h+=r.openBlockers.map(b=>`<div class="blocker-item"><span class="blocker-x">&#10005;</span><span>${b}</span></div>`).join('');
+    h+='<div class="divider"></div>';
+  }
+  if(r.requiredSpecialists&&r.requiredSpecialists.length>0){
+    h+=`<div class="section-hd">Required Specialists</div><div class="spec-wrap">${r.requiredSpecialists.map(s=>`<span class="spec-tag">${s}</span>`).join('')}</div><div class="divider"></div>`;
+  }
+  if(isPass&&r.gate3Score!==undefined){
+    const sc=r.gate3Score>=85?'green':r.gate3Score>=55?'amber':'red';
+    h+=`<div class="score-row"><div class="score-num ${sc}">${r.gate3Score}%</div><div><div class="score-label">NHS Commercial Readiness Score</div><div class="score-sub">Gate 3 scaling runway assessment</div></div></div>`;
+  }
+  if(r.roadmap&&r.roadmap.length>0){
+    h+=`<div class="section-hd">&#128203; Phased Commercial Roadmap (${r.roadmap.length} actions)</div>`;
+    h+=r.roadmap.map(i=>`<div class="road-item"><span class="road-arr">&#8594;</span><span>${i}</span></div>`).join('');
+  }
+  if(r.maturity&&r.maturity.length>0){
+    if(r.roadmap&&r.roadmap.length>0)h+='<div style="height:10px"></div>';
+    h+=`<div class="section-hd" style="color:var(--purple)">&#9672; Maturity Actions</div>`;
+    h+=r.maturity.map(n=>`<div class="maturity-item"><span class="maturity-dot">&#9672;</span><span>${n}</span></div>`).join('');
+  }
+  if(!isPass)h+=`<div class="divider"></div><div class="rerun-note">Once you have addressed the blockers above, restart the assessment. The gate evaluation will recheck all conditions against your updated profile.</div>`;
+  document.getElementById('resultContent').innerHTML=h;
+  goResult();
+}
+
+function restart() {
+  S.companyName=''; S.profile={track:'DIGITAL_HEALTH',handlesPatientData:true,isClinicalDecisionTool:true,deploymentModel:'CLOUD_SAAS',corporateFootprint:'UKRP_RETAINED'}; S.gate1={dataResidencyCountry:'UK',hasUkaOrCeMark:false}; S.gate2={hasDcb0129:false,csoDeploymentType:'FULL_TIME_UK',dsptStatus:'IN_PROGRESS'}; S.gate3={hasDtac2Pack:false,hasLocalizedHealthEconomicModel:false,isGCloudListed:false,isNhsSupplyChainListed:false,hasUkPopulationValidatedData:false,mhra2026LifecycleMapped:false,has12MonthFinancialRunway:false};
+  document.getElementById('resultContent').innerHTML=''; document.getElementById('sR').classList.remove('active');
+  for(let i=0;i<=3;i++){document.getElementById('gd'+i).className='gate-dot';document.getElementById('gl'+i).className='gate-lbl';}
+  curStep=0; goStep(1); document.getElementById('companyName').value='';
+}
+</script>
+</body>
+</html>
